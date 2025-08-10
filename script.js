@@ -1,4 +1,5 @@
 let goals = JSON.parse(localStorage.getItem('goals') || '[]');
+let tags = JSON.parse(localStorage.getItem('tags') || '[]');
 let editingGoalId = null;
 let activeGoalsChartInstance;
 let boughtItemsChartInstance;
@@ -91,6 +92,7 @@ document.getElementById('goalForm').addEventListener('submit', function(e) {
     const note = goalNote.value;
     const category = goalCategory.value;
     const file = goalImage.files[0];
+    const selectedTags = Array.from(document.getElementById('goalTags').selectedOptions).map(opt => opt.value).filter(Boolean);
 
     const updateGoal = (imageData = '') => {
         if (editingGoalId) {
@@ -100,6 +102,7 @@ document.getElementById('goalForm').addEventListener('submit', function(e) {
                 goal.amount = amount;
                 goal.note = note;
                 goal.category = category;
+                goal.tags = selectedTags;
                 if (imageData) goal.image = imageData;
             }
             editingGoalId = null;
@@ -109,6 +112,7 @@ document.getElementById('goalForm').addEventListener('submit', function(e) {
                 id: Date.now(),
                 name, amount, note, category,
                 image: imageData,
+                tags: selectedTags,
                 purchased: false,
                 createdAt: new Date().toISOString()
             };
@@ -129,6 +133,34 @@ document.getElementById('goalForm').addEventListener('submit', function(e) {
     }
 });
 
+// Populate tag selects
+function populateTagSelects() {
+    const tagSelects = [document.getElementById('goalTags'), document.getElementById('filterTag'), document.getElementById('archiveFilterTag')];
+    tagSelects.forEach(select => {
+        if (!select) return;
+        select.innerHTML = '<option value="">All Tags</option>';
+        tags.forEach(tag => {
+            const option = document.createElement('option');
+            option.value = tag;
+            option.textContent = tag;
+            select.appendChild(option);
+        });
+    });
+}
+
+// Add new tag on Enter
+document.getElementById('newTagInput').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' && this.value.trim()) {
+        const newTag = this.value.trim();
+        if (!tags.includes(newTag)) {
+            tags.push(newTag);
+            localStorage.setItem('tags', JSON.stringify(tags));
+            populateTagSelects();
+        }
+        this.value = '';
+    }
+});
+
 function renderGoals() {
     const list = document.getElementById('goalList');
     const archive = document.getElementById('archiveList');
@@ -139,13 +171,15 @@ function renderGoals() {
     const search = document.getElementById('searchBar').value.toLowerCase();
     const filter = document.getElementById('filterCategory').value;
     const sort = document.getElementById('sortBy').value;
+    const filterTag = document.getElementById('filterTag').value;
 
     let activeGoals = goals.filter(g => !g.purchased);
 
     let filteredActiveGoals = activeGoals.filter(g => {
         const match = g.name.toLowerCase().includes(search) || g.note.toLowerCase().includes(search);
         const inCategory = !filter || g.category === filter;
-        return match && inCategory;
+        const inTag = !filterTag || (g.tags && g.tags.includes(filterTag));
+        return match && inCategory && inTag;
     });
 
     if (sort === 'newest') filteredActiveGoals.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
@@ -177,6 +211,7 @@ function renderGoals() {
             <p><strong>Amount:</strong> GHS ${goal.amount.toFixed(2)}</p>
             <p><strong>Category:</strong> ${goal.category}</p>
             <p>${goal.note}</p>
+            <div class="goal-tags">${(goal.tags || []).map(t => `<span class="tag">${t}</span>`).join(' ')}</div>
             <div class="goal-actions">
                 <button onclick="markPurchased(${goal.id})">✔️ Bought</button>
                 <button onclick="editGoal(${goal.id})">✏️ Edit</button>
@@ -213,6 +248,7 @@ function renderGoals() {
     const archiveSortBy = document.getElementById('archiveSortBy').value;
     const archiveFilterYear = document.getElementById('archiveFilterYear').value;
     const archiveFilterMonth = document.getElementById('archiveFilterMonth').value;
+    const archiveFilterTag = document.getElementById('archiveFilterTag').value;
 
     let archivedGoals = goals.filter(g => g.purchased);
 
@@ -236,6 +272,9 @@ function renderGoals() {
             const purchaseDate = new Date(g.purchasedAt);
             return (purchaseDate.getMonth() + 1).toString().padStart(2, '0') === archiveFilterMonth;
         });
+    }
+    if (archiveFilterTag) {
+        archivedGoals = archivedGoals.filter(g => g.tags && g.tags.includes(archiveFilterTag));
     }
 
     if (archiveSortBy === 'newest_bought') archivedGoals.sort((a, b) => new Date(b.purchasedAt) - new Date(a.purchasedAt));
@@ -266,6 +305,7 @@ function renderGoals() {
             <p><strong>Category:</strong> ${goal.category}</p>
             <p>${goal.note}</p>
             <p><strong>Purchased On:</strong> ${purchaseDateDisplay}</p>
+            <div class="goal-tags">${(goal.tags || []).map(t => `<span class="tag">${t}</span>`).join(' ')}</div>
             <div class="goal-actions">
                 <button onclick="deleteGoal(${goal.id})">🗑️ Delete</button>
             </div>`;
@@ -839,6 +879,8 @@ window.onload = () => {
     const archiveSectionHidden = localStorage.getItem('archiveSectionHidden') === 'true';
     document.getElementById('archiveSection').style.display = archiveSectionHidden ? 'none' : 'block';
 
+    tags = JSON.parse(localStorage.getItem('tags') || '[]');
+    populateTagSelects();
     renderGoals();
 };
 
