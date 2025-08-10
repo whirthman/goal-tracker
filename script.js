@@ -10,11 +10,10 @@ const itemsPerPage = 6;
 // --- Modal Functions ---
 function openModal(modalId) {
     document.getElementById(modalId).classList.add('show');
-    // Reset form when opening for adding new goal
-    if (modalId === 'addGoalModal') {
+    // Only reset if not editing
+    if (modalId === 'addGoalModal' && editingGoalId === null) {
         document.getElementById('goalForm').reset();
         document.getElementById('submitBtn').textContent = '➕ Add Goal';
-        editingGoalId = null; // Ensure we are in "add" mode
     }
 }
 
@@ -105,7 +104,7 @@ document.getElementById('goalForm').addEventListener('submit', function(e) {
                 goal.tags = selectedTags;
                 if (imageData) goal.image = imageData;
             }
-            editingGoalId = null;
+            editingGoalId = null; // Clear after updating
             document.getElementById('submitBtn').textContent = '➕ Add Goal';
         } else {
             const newGoal = {
@@ -580,7 +579,11 @@ function editGoal(id) {
         document.getElementById('goalAmount').value = goal.amount;
         document.getElementById('goalNote').value = goal.note;
         document.getElementById('goalCategory').value = goal.category;
-        // Note: Image input cannot be pre-filled for security reasons
+        // Pre-select tags
+        const tagSelect = document.getElementById('goalTags');
+        Array.from(tagSelect.options).forEach(option => {
+            option.selected = goal.tags && goal.tags.includes(option.value);
+        });
         document.getElementById('submitBtn').textContent = 'Save Changes';
         openModal('addGoalModal'); // Open the modal for editing
     }
