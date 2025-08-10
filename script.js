@@ -150,12 +150,18 @@ function populateTagSelects() {
 // Add new tag on Enter
 document.getElementById('newTagInput').addEventListener('keydown', function(e) {
     if (e.key === 'Enter' && this.value.trim()) {
+        e.preventDefault(); // Prevent form submission!
         const newTag = this.value.trim();
         if (!tags.includes(newTag)) {
             tags.push(newTag);
             localStorage.setItem('tags', JSON.stringify(tags));
             populateTagSelects();
         }
+        // Select the newly added tag in the goalTags select
+        const tagSelect = document.getElementById('goalTags');
+        Array.from(tagSelect.options).forEach(option => {
+            if (option.value === newTag) option.selected = true;
+        });
         this.value = '';
     }
 });
